@@ -1,4 +1,5 @@
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_autostart::ManagerExt;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows_core::{HSTRING, PCWSTR};
@@ -142,4 +143,32 @@ pub fn open_taskbar_settings() -> Result<(), String> {
 #[tauri::command]
 pub fn open_apo_download() -> Result<(), String> {
     open_shell_uri("https://sourceforge.net/projects/equalizerapo/")
+}
+
+#[tauri::command]
+pub fn get_autostart(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+pub fn set_autostart(
+    app: AppHandle,
+    shared: State<'_, SharedState>,
+    enabled: bool,
+) -> Result<AudioState, String> {
+    let autolaunch = app.autolaunch();
+    if enabled {
+        autolaunch.enable().map_err(|e| e.to_string())?;
+    } else {
+        autolaunch.disable().map_err(|e| e.to_string())?;
+    }
+
+    let updated = {
+        let mut guard = shared.0.lock().map_err(|_| "Estado bloqueado".to_string())?;
+        guard.autostart = enabled;
+        guard.clone()
+    };
+    crate::state::save_state(&app_data_dir(&app), &updated);
+    let _ = app.emit("audio-state-changed", updated.clone());
+    Ok(updated)
 }

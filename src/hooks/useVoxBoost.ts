@@ -113,6 +113,13 @@ export function useVoxBoost() {
     invoke("open_taskbar_settings").catch(() => {});
   }, []);
 
+  const setAutostart = useCallback((enabled: boolean) => {
+    setState((prev) => ({ ...prev, autostart: enabled }));
+    invoke<AudioState>("set_autostart", { enabled })
+      .then(setState)
+      .catch(() => {});
+  }, []);
+
   return {
     state,
     apoStatus,
@@ -127,5 +134,6 @@ export function useVoxBoost() {
     refreshApoStatus,
     openApoDownload,
     openTaskbarSettings,
+    setAutostart,
   };
 }
