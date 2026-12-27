@@ -28,10 +28,10 @@ export function VolumeSlider({ volume, muted, onChange }: VolumeSliderProps) {
   } as CSSProperties;
 
   return (
-    <section className="rounded-xl border border-[#262626] bg-[#161616] px-3 py-2.5">
-      <div className="mb-1.5 flex items-baseline justify-between">
+    <section className="rounded-xl border border-[#262626] bg-[#161616] px-3 py-2">
+      <div className="mb-1 flex items-baseline justify-between">
         <span
-          className="text-2xl font-bold tabular-nums tracking-tight transition-colors"
+          className="text-[22px] font-bold leading-none tabular-nums tracking-tight transition-colors"
           style={{ color: muted ? "#737373" : isBoost ? "#FACC15" : "#FFFFFF" }}
         >
           {volume}%
