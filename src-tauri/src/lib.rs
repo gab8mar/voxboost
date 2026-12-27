@@ -7,9 +7,11 @@ mod commands;
 
 use std::sync::Mutex;
 
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, WindowEvent};
 
-use crate::state::{app_data_dir, load_state, save_state, sync_dsp_file_only, SharedState};
+use crate::state::{
+    app_data_dir, load_state, save_state, sync_dsp_file_only, voxboost_dsp_file_path, SharedState,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -32,7 +34,20 @@ pub fn run() {
 
             sync_dsp_file_only(&handle, &initial_state);
             save_state(&data_dir, &initial_state);
+            let tooltip_state = initial_state.clone();
             app.manage(SharedState(Mutex::new(initial_state)));
+
+            if let Err(err) = tray::setup_tray(&handle) {
+                eprintln!("[VoxBoost] Error al iniciar System Tray: {err}");
+            }
+            tray::update_tray_tooltip(&handle, &tooltip_state);
+
+            // Si Equalizer APO no está configurado aún, muestra el flyout una vez
+            // para guiar al usuario con el asistente de primera ejecución.
+            let apo_status = dsp::detect_apo_status(&voxboost_dsp_file_path(&data_dir));
+            if !apo_status.installed || !apo_status.voxboost_included {
+                tray::show_flyout(&handle);
+            }
 
             let listener_handle = handle.clone();
             audio::start_volume_listener(move |new_vol, new_muted| {
@@ -52,12 +67,18 @@ pub fn run() {
 
                 if let Some(state) = updated {
                     sync_dsp_file_only(&listener_handle, &state);
+                    tray::update_tray_tooltip(&listener_handle, &state);
                     save_state(&app_data_dir(&listener_handle), &state);
                     let _ = listener_handle.emit("audio-state-changed", state);
                 }
             });
 
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::Focused(false) = event {
+                tray::hide_flyout_if_debounced(window);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_app_version,
