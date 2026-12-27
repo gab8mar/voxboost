@@ -8,6 +8,7 @@ mod commands;
 use std::sync::Mutex;
 
 use tauri::{Emitter, Manager, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::state::{
     app_data_dir, load_state, save_state, sync_dsp_file_only, voxboost_dsp_file_path, SharedState,
@@ -16,6 +17,10 @@ use crate::state::{
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ))
         .setup(|app| {
             let handle = app.handle().clone();
             let data_dir = app_data_dir(&handle);
@@ -30,6 +35,9 @@ pub fn run() {
             }
             if let Ok(win_mute) = audio::get_mute() {
                 initial_state.muted = win_mute;
+            }
+            if let Ok(auto_enabled) = app.autolaunch().is_enabled() {
+                initial_state.autostart = auto_enabled;
             }
 
             sync_dsp_file_only(&handle, &initial_state);
@@ -92,6 +100,8 @@ pub fn run() {
             commands::setup_apo_include,
             commands::open_taskbar_settings,
             commands::open_apo_download,
+            commands::get_autostart,
+            commands::set_autostart,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación VoxBoost");
