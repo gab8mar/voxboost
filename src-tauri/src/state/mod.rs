@@ -31,6 +31,8 @@ pub struct AudioState {
     pub limiter_enabled: bool,
     pub active_preset: PresetId,
     pub autostart: bool,
+    #[serde(default)]
+    pub media_watcher: bool,
 }
 
 impl Default for AudioState {
@@ -42,6 +44,7 @@ impl Default for AudioState {
             limiter_enabled: true,
             active_preset: PresetId::Normal,
             autostart: false,
+            media_watcher: false,
         }
     }
 }

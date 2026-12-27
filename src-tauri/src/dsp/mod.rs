@@ -48,6 +48,7 @@ mod tests {
             limiter_enabled: true,
             active_preset: PresetId::Normal,
             autostart: false,
+            media_watcher: false,
         };
         let cfg = render_dsp_config(&state, None);
         assert!(cfg.contains("Preamp: 0.0 dB"));
@@ -63,6 +64,7 @@ mod tests {
             limiter_enabled: true,
             active_preset: PresetId::Cinema,
             autostart: false,
+            media_watcher: false,
         };
         let cfg = render_dsp_config(&state, None);
         let expected_base = calculate_preamp_db(150);
