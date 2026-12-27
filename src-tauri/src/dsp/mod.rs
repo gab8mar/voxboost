@@ -1,2 +1,89 @@
-//! Motor DSP basado en Equalizer APO (`voxboost.txt` incluido en `config.txt`).
-//! Implementación completa planificada en Fase 2.
+pub mod apo_detector;
+pub mod config_writer;
+
+use thiserror::Error;
+
+pub use apo_detector::{detect_apo_status, ensure_voxboost_included, ApoStatus};
+pub use config_writer::{calculate_preamp_db, render_dsp_config, write_voxboost_config};
+
+#[derive(Debug, Error)]
+pub enum DspError {
+    #[error("Error de E/S al actualizar configuración DSP: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("Equalizer APO no está instalado en este equipo")]
+    ApoNotInstalled,
+    #[error("No se encontró el archivo config.txt de Equalizer APO")]
+    ConfigNotFound,
+    #[error("No se pudo obtener permisos de administrador para editar config.txt")]
+    ElevationFailed,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dsp::apo_detector::is_voxboost_included_in_content;
+    use crate::state::{AudioState, PresetId};
+
+    #[test]
+    fn preamp_is_zero_up_to_100_percent() {
+        assert_eq!(calculate_preamp_db(0), 0.0);
+        assert_eq!(calculate_preamp_db(50), 0.0);
+        assert_eq!(calculate_preamp_db(100), 0.0);
+    }
+
+    #[test]
+    fn preamp_scales_from_0_1_to_18_db() {
+        assert!((calculate_preamp_db(101) - 0.1).abs() < 0.05);
+        assert!((calculate_preamp_db(300) - 18.0).abs() < 0.05);
+        let mid = calculate_preamp_db(200);
+        assert!(mid > 8.5 && mid < 9.5, "mid preamp unexpected: {mid}");
+    }
+
+    #[test]
+    fn render_normal_state_keeps_zero_preamp_and_no_filters() {
+        let state = AudioState {
+            volume: 80,
+            muted: false,
+            voice_clarity: false,
+            limiter_enabled: true,
+            active_preset: PresetId::Normal,
+            autostart: false,
+        };
+        let cfg = render_dsp_config(&state, None);
+        assert!(cfg.contains("Preamp: 0.0 dB"));
+        assert!(!cfg.contains("Filter: ON HPQ"));
+    }
+
+    #[test]
+    fn render_cinema_state_includes_voice_filters_and_limiter_margin() {
+        let state = AudioState {
+            volume: 150,
+            muted: false,
+            voice_clarity: true,
+            limiter_enabled: true,
+            active_preset: PresetId::Cinema,
+            autostart: false,
+        };
+        let cfg = render_dsp_config(&state, None);
+        let expected_base = calculate_preamp_db(150);
+        let expected_eff = ((expected_base - 0.5) * 10.0).round() / 10.0;
+        assert!(cfg.contains(&format!("Preamp: {:.1} dB", expected_eff)));
+        assert!(cfg.contains("Filter: ON HPQ Fc 85 Hz Q 0.707"));
+        assert!(cfg.contains("Filter: ON PK Fc 300 Hz Gain -2.5 dB Q 1.2"));
+        assert!(cfg.contains("Filter: ON PK Fc 2200 Hz Gain 5.0 dB Q 1.0"));
+        assert!(cfg.contains("LoudnessCorrection:"));
+    }
+
+    #[test]
+    fn detect_include_ignores_comments_and_matches_case_insensitively() {
+        assert!(!is_voxboost_included_in_content(
+            "# Include: C:\\Users\\Me\\AppData\\Roaming\\VoxBoost\\voxboost.txt\n"
+        ));
+        assert!(is_voxboost_included_in_content(
+            "Preamp: 0 dB\nInclude: C:\\Users\\Me\\AppData\\Roaming\\VoxBoost\\voxboost.txt\n"
+        ));
+        assert!(is_voxboost_included_in_content(
+            "include: voxboost.txt"
+        ));
+    }
+}
