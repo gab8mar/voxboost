@@ -56,9 +56,15 @@ pub fn run() {
             }
             tray::update_tray_tooltip(&handle, &tooltip_state);
 
-            // Si Equalizer APO no está configurado aún, muestra el flyout una vez
-            // para guiar al usuario con el asistente de primera ejecución.
-            let apo_status = dsp::detect_apo_status(&voxboost_dsp_file_path(&data_dir));
+            // Si Equalizer APO está instalado pero falta el enlace relativo correcto o sigue
+            // el Preamp: -6 dB por defecto, intenta migrar/configurar automáticamente.
+            let dsp_file = voxboost_dsp_file_path(&data_dir);
+            let mut apo_status = dsp::detect_apo_status(&dsp_file);
+            if apo_status.installed && !apo_status.voxboost_included {
+                if let Ok(updated_status) = dsp::ensure_voxboost_included(&dsp_file) {
+                    apo_status = updated_status;
+                }
+            }
             if !apo_status.installed || !apo_status.voxboost_included {
                 tray::show_flyout(&handle);
             }

@@ -1,5 +1,5 @@
-use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Write};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -33,7 +33,14 @@ fn read_reg_string(subkey: PCWSTR, value_name: PCWSTR) -> Option<String> {
     let mut data_type = REG_VALUE_TYPE::default();
     let mut size: u32 = 0;
     let query_len = unsafe {
-        RegQueryValueExW(hkey, value_name, None, Some(&mut data_type), None, Some(&mut size))
+        RegQueryValueExW(
+            hkey,
+            value_name,
+            None,
+            Some(&mut data_type),
+            None,
+            Some(&mut size),
+        )
     };
 
     let result = if query_len.is_ok() && size >= 2 {
@@ -66,7 +73,7 @@ fn read_reg_string(subkey: PCWSTR, value_name: PCWSTR) -> Option<String> {
     result
 }
 
-fn detect_install_and_config_paths() -> (Option<PathBuf>, Option<PathBuf>) {
+pub fn detect_install_and_config_paths() -> (Option<PathBuf>, Option<PathBuf>) {
     let reg_install = read_reg_string(w!("SOFTWARE\\EqualizerAPO"), w!("InstallPath"));
     let reg_config = read_reg_string(w!("SOFTWARE\\EqualizerAPO"), w!("ConfigPath"));
 
@@ -98,25 +105,125 @@ fn detect_install_and_config_paths() -> (Option<PathBuf>, Option<PathBuf>) {
     (install_path, config_path)
 }
 
-/// Comprueba si el contenido de `config.txt` contiene una directiva `Include:` no comentada
-/// que apunte a `voxboost.txt`.
-pub fn is_voxboost_included_in_content(content: &str) -> bool {
-    content.lines().any(|raw_line| {
-        let line = raw_line.trim();
-        if line.starts_with('#') || line.is_empty() {
-            return false;
+/// Resuelve la ubicación de `voxboost.txt`.
+/// Si Equalizer APO está instalado, lo coloca dentro de su carpeta `config/`
+/// (accesible tanto para usuarios normales como para `NT AUTHORITY\LOCAL SERVICE` / `Audiosrv`).
+pub fn resolve_voxboost_file_path(fallback_app_data_dir: &Path) -> PathBuf {
+    let (_, config_dir) = detect_install_and_config_paths();
+    if let Some(dir) = config_dir {
+        if dir.is_dir() {
+            return dir.join("voxboost.txt");
         }
-        let lower = line.to_ascii_lowercase();
-        lower.starts_with("include:") && lower.contains("voxboost.txt")
-    })
+    }
+    fallback_app_data_dir.join("voxboost.txt")
 }
 
-/// Verifica la instalación de Equalizer APO y si `voxboost.txt` está incluido en `config.txt`.
+fn is_default_negative_preamp(line: &str) -> bool {
+    let lower = line.trim().to_ascii_lowercase();
+    if !lower.starts_with("preamp:") {
+        return false;
+    }
+    let val = lower["preamp:".len()..].trim();
+    val == "-6 db" || val == "-6.0 db" || val == "-6db"
+}
+
+fn is_default_example_include(line: &str) -> bool {
+    let lower = line.trim().to_ascii_lowercase();
+    if !lower.starts_with("include:") {
+        return false;
+    }
+    let target = lower["include:".len()..].trim();
+    target == "example.txt"
+}
+
+fn is_old_voxboost_include(line: &str) -> bool {
+    let lower = line.trim().to_ascii_lowercase();
+    if !lower.starts_with("include:") {
+        return false;
+    }
+    let target = lower["include:".len()..].trim();
+    target.contains("voxboost.txt") && target != "voxboost.txt"
+}
+
+fn is_relative_voxboost_include(line: &str) -> bool {
+    let lower = line.trim().to_ascii_lowercase();
+    if !lower.starts_with("include:") {
+        return false;
+    }
+    lower["include:".len()..].trim() == "voxboost.txt"
+}
+
+/// Comprueba si `config.txt` enlaza `Include: voxboost.txt` (relativo a `config/`)
+/// y no mantiene activo el `Preamp: -6 dB` por defecto de Equalizer APO.
+pub fn is_voxboost_included_in_content(content: &str) -> bool {
+    let clean = content.trim_start_matches('\u{feff}');
+    let mut has_relative_include = false;
+    let mut has_default_preamp = false;
+
+    for raw_line in clean.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if is_relative_voxboost_include(line) {
+            has_relative_include = true;
+        }
+        if is_default_negative_preamp(line) {
+            has_default_preamp = true;
+        }
+    }
+
+    has_relative_include && !has_default_preamp
+}
+
+/// Genera un `config.txt` limpio en UTF-8 sin BOM con `\r\n`:
+/// - Comenta `Preamp: -6 dB` e `Include: example.txt` por defecto de Equalizer APO.
+/// - Elimina líneas `Include:` antiguas que apuntaban a `AppData` (inaccesibles para `LOCAL SERVICE`).
+/// - Garantiza exactamente una línea `Include: voxboost.txt`.
+pub fn build_updated_config_txt(existing: &str) -> String {
+    let clean = existing.trim_start_matches('\u{feff}');
+    let mut out = Vec::new();
+    let mut has_relative = false;
+
+    for raw_line in clean.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.starts_with('#') || trimmed.is_empty() {
+            out.push(raw_line.trim_end().to_string());
+            continue;
+        }
+
+        if is_default_negative_preamp(trimmed) {
+            out.push(format!("# {trimmed} # Desactivado por VoxBoost"));
+        } else if is_default_example_include(trimmed) {
+            out.push(format!("# {trimmed} # Desactivado por VoxBoost"));
+        } else if is_old_voxboost_include(trimmed) {
+            // Reemplaza la antigua ruta absoluta en AppData por Include: voxboost.txt.
+            continue;
+        } else if is_relative_voxboost_include(trimmed) {
+            if !has_relative {
+                out.push("Include: voxboost.txt".to_string());
+                has_relative = true;
+            }
+        } else {
+            out.push(raw_line.trim_end().to_string());
+        }
+    }
+
+    if !has_relative {
+        out.push("Include: voxboost.txt".to_string());
+    }
+
+    let mut result = out.join("\r\n");
+    result.push_str("\r\n");
+    result
+}
+
+/// Verifica la instalación de Equalizer APO y si `voxboost.txt` está correctamente enlazado.
 pub fn detect_apo_status(voxboost_file_path: &Path) -> ApoStatus {
     let (install_path, config_dir) = detect_install_and_config_paths();
     let config_file = config_dir.map(|dir| dir.join("config.txt"));
-    let installed = install_path.is_some()
-        || config_file.as_ref().map(|p| p.exists()).unwrap_or(false);
+    let installed =
+        install_path.is_some() || config_file.as_ref().map(|p| p.exists()).unwrap_or(false);
 
     let voxboost_included = config_file
         .as_ref()
@@ -133,29 +240,12 @@ pub fn detect_apo_status(voxboost_file_path: &Path) -> ApoStatus {
     }
 }
 
-fn append_include_line(config_file: &Path, include_line: &str) -> Result<(), std::io::Error> {
-    let existing = fs::read_to_string(config_file).unwrap_or_default();
-    let prefix = if existing.is_empty() || existing.ends_with('\n') {
-        ""
-    } else {
-        "\r\n"
-    };
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(config_file)?;
-    write!(file, "{prefix}{include_line}\r\n")
-}
-
-/// Añade `Include: <ruta>\voxboost.txt` en el `config.txt` de Equalizer APO.
-/// Si `Program Files` requiere elevación, solicita UAC con `runas` vía PowerShell.
+/// Actualiza `config.txt` de Equalizer APO con `Include: voxboost.txt` (UTF-8 sin BOM),
+/// desactivando el `Preamp: -6 dB` y `example.txt` por defecto.
 pub fn ensure_voxboost_included(voxboost_file_path: &Path) -> Result<ApoStatus, DspError> {
     let status = detect_apo_status(voxboost_file_path);
     if !status.installed {
         return Err(DspError::ApoNotInstalled);
-    }
-    if status.voxboost_included {
-        return Ok(status);
     }
 
     let config_path_str = status
@@ -163,15 +253,23 @@ pub fn ensure_voxboost_included(voxboost_file_path: &Path) -> Result<ApoStatus, 
         .clone()
         .ok_or(DspError::ConfigNotFound)?;
     let config_file = PathBuf::from(&config_path_str);
-    let include_line = format!("Include: {}", voxboost_file_path.to_string_lossy());
+    let existing = fs::read_to_string(&config_file).unwrap_or_default();
+    let updated = build_updated_config_txt(&existing);
 
-    match append_include_line(&config_file, &include_line) {
+    if updated == existing {
+        return Ok(status);
+    }
+
+    match fs::write(&config_file, updated.as_bytes()) {
         Ok(()) => Ok(detect_apo_status(voxboost_file_path)),
         Err(err) if err.kind() == ErrorKind::PermissionDenied => {
-            let escaped_config = config_path_str.replace('\'', "''");
-            let escaped_line = include_line.replace('\'', "''");
+            // Fallback con elevación UAC escribiendo UTF-8 sin BOM.
+            let tmp_cfg = std::env::temp_dir().join("voxboost_config_patch.txt");
+            fs::write(&tmp_cfg, updated.as_bytes())?;
+            let escaped_src = tmp_cfg.to_string_lossy().replace('\'', "''");
+            let escaped_dst = config_path_str.replace('\'', "''");
             let ps_script = format!(
-                "-NoProfile -WindowStyle Hidden -Command \"Add-Content -Path '{escaped_config}' -Value '{escaped_line}' -Encoding UTF8\""
+                "-NoProfile -WindowStyle Hidden -Command \"[System.IO.File]::WriteAllText('{escaped_dst}', [System.IO.File]::ReadAllText('{escaped_src}'), (New-Object System.Text.UTF8Encoding $false))\""
             );
             let verb = HSTRING::from("runas");
             let file = HSTRING::from("powershell.exe");
@@ -190,8 +288,8 @@ pub fn ensure_voxboost_included(voxboost_file_path: &Path) -> Result<ApoStatus, 
             if (ret.0 as isize) <= 32 {
                 return Err(DspError::ElevationFailed);
             }
-            // Da un breve margen para que PowerShell elevado termine de escribir.
             std::thread::sleep(std::time::Duration::from_millis(800));
+            let _ = fs::remove_file(&tmp_cfg);
             Ok(detect_apo_status(voxboost_file_path))
         }
         Err(err) => Err(DspError::Io(err)),
