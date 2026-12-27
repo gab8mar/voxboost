@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg-amoled: #0A0A0A;
+  --bg-card: #161616;
+  --border-subtle: #262626;
+  --accent-normal: #22C55E;
+  --accent-boost: #FACC15;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-amoled);
+  color: #F5F5F5;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
