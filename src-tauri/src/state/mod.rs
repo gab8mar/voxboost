@@ -119,6 +119,7 @@ pub fn apply_audio_and_dsp(app: &AppHandle, state: &AudioState) {
     }
 
     sync_dsp_file_only(app, state);
+    crate::tray::update_tray_tooltip(app, state);
     let data_dir = app_data_dir(app);
     save_state(&data_dir, state);
     let _ = app.emit("audio-state-changed", state.clone());

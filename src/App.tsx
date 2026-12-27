@@ -1,48 +1,71 @@
-import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { Volume2 } from "lucide-react";
+import { DspControls } from "./components/DspControls";
+import { Header } from "./components/Header";
+import { PresetSelector } from "./components/PresetSelector";
+import { SetupBanner } from "./components/SetupBanner";
+import { VolumeSlider } from "./components/VolumeSlider";
+import { useVoxBoost } from "./hooks/useVoxBoost";
 
 export default function App() {
-  const [version, setVersion] = useState<string>("...");
+  const {
+    state,
+    apoStatus,
+    busySetup,
+    setupError,
+    setVolume,
+    toggleMute,
+    setVoiceClarity,
+    setLimiter,
+    applyPreset,
+    runApoInclude,
+    refreshApoStatus,
+    openApoDownload,
+    openTaskbarSettings,
+  } = useVoxBoost();
 
-  useEffect(() => {
-    invoke<string>("get_app_version")
-      .then(setVersion)
-      .catch(() => setVersion("0.1.0"));
-  }, []);
+  const needsSetup =
+    apoStatus !== null && (!apoStatus.installed || !apoStatus.voxboostIncluded);
 
   return (
-    <main className="flex h-screen w-screen flex-col justify-between border border-[#262626] bg-[#0A0A0A] p-4">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#161616] border border-[#262626] text-[#FACC15]">
-            <Volume2 className="h-4 w-4" />
-          </div>
-          <div>
-            <h1 className="text-sm font-semibold tracking-tight text-white">
-              VoxBoost
-            </h1>
-            <p className="text-[11px] text-neutral-500">v{version}</p>
-          </div>
-        </div>
-        <span className="rounded-full border border-[#262626] bg-[#161616] px-2 py-0.5 text-[10px] font-medium text-[#FACC15]">
-          Fase 1
-        </span>
-      </header>
+    <main className="flex h-screen w-screen flex-col justify-between border border-[#262626] bg-[#0A0A0A] p-3">
+      <div className="flex flex-col gap-2">
+        <Header
+          volume={state.volume}
+          muted={state.muted}
+          onToggleMute={toggleMute}
+          onOpenTaskbarSettings={openTaskbarSettings}
+        />
 
-      <section className="rounded-xl border border-[#262626] bg-[#161616] p-4 text-center">
-        <p className="text-sm font-medium text-neutral-200">
-          VoxBoost — Fase 1 lista
-        </p>
-        <p className="mt-1 text-xs text-neutral-500">
-          Estructura Tauri v2 + React + Tailwind inicializada correctamente.
-        </p>
-      </section>
+        {needsSetup && apoStatus && (
+          <SetupBanner
+            status={apoStatus}
+            busy={busySetup}
+            error={setupError}
+            onDownload={openApoDownload}
+            onSetupInclude={runApoInclude}
+            onRefresh={refreshApoStatus}
+          />
+        )}
 
-      <footer className="flex items-center justify-between text-[11px] text-neutral-600">
-        <span>0% – 300% Audio Boost</span>
-        <span>AMOLED UI</span>
-      </footer>
+        <VolumeSlider
+          volume={state.volume}
+          muted={state.muted}
+          onChange={setVolume}
+        />
+
+        <DspControls
+          voiceClarity={state.voiceClarity}
+          limiterEnabled={state.limiterEnabled}
+          onToggleVoiceClarity={setVoiceClarity}
+          onToggleLimiter={setLimiter}
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <PresetSelector
+          activePreset={state.activePreset}
+          onSelect={applyPreset}
+        />
+      </div>
     </main>
   );
 }

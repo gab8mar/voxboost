@@ -14,4 +14,12 @@ export interface ApoStatus {
   installPath: string | null;
   configPath: string | null;
   voxboostIncluded: boolean;
+  voxboostFilePath: string;
+}
+
+export function calculatePreampDb(volume: number): number {
+  if (volume <= 100) return 0;
+  const v = Math.min(300, Math.max(101, volume));
+  const raw = 0.1 + ((v - 101) / 199) * 17.9;
+  return Math.round(raw * 10) / 10;
 }
