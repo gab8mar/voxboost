@@ -66,3 +66,21 @@ input[type="range"].vox-slider:hover::-webkit-slider-thumb {
 input[type="range"].vox-slider:active::-webkit-slider-thumb {
   transform: scale(1.18);
 }
+
+/* Scrollbar discreta si aparecen ambos avisos a la vez */
+.vox-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.vox-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.vox-scroll::-webkit-scrollbar-thumb {
+  background: #2E2E2E;
+  border-radius: 9999px;
+}
+
+.vox-scroll::-webkit-scrollbar-thumb:hover {
+  background: #404040;
+}

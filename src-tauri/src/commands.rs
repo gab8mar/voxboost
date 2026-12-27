@@ -144,7 +144,7 @@ pub fn open_taskbar_settings() -> Result<(), String> {
 
 #[tauri::command]
 pub fn open_apo_download() -> Result<(), String> {
-    open_shell_uri("https://sourceforge.net/projects/equalizerapo/")
+    open_shell_uri("https://sourceforge.net/projects/equalizerapo/files/latest/download")
 }
 
 #[tauri::command]

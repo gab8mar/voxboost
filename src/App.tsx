@@ -73,15 +73,17 @@ export default function App() {
     apoStatus !== null && (!apoStatus.installed || !apoStatus.voxboostIncluded);
 
   return (
-    <main className="flex h-screen w-screen flex-col justify-between border border-[#262626] bg-[#0A0A0A] px-3 py-2.5">
-      <div className="flex flex-col gap-1.5">
+    <main className="flex h-screen w-screen flex-col gap-2 border border-[#262626] bg-[#0A0A0A] px-3 py-2.5">
+      <div className="shrink-0">
         <Header
           volume={state.volume}
           muted={state.muted}
           onToggleMute={toggleMute}
           onOpenTaskbarSettings={openTaskbarSettings}
         />
+      </div>
 
+      <div className="vox-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
         {updateInfo && (
           <UpdateBanner
             info={updateInfo}
@@ -117,7 +119,7 @@ export default function App() {
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex shrink-0 flex-col gap-1.5 border-t border-[#1A1A1A] pt-2">
         <PresetSelector
           activePreset={state.activePreset}
           onSelect={applyPreset}
