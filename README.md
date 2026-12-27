@@ -5,7 +5,7 @@ Utilidad ligera y gratuita para Windows 10/11 que permite superar el límite del
 [![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-yellow.svg)](LICENSE)
 [![Plataforma: Windows 10/11](https://img.shields.io/badge/Plataforma-Windows%2010%2F11-0078D6.svg)](#requisitos)
 
-> **Descargas:** Próximamente disponibles en [GitHub Releases](https://github.com/gab8mar/voxboost/releases).
+> **Descargas:** Disponibles en [GitHub Releases](https://github.com/gab8mar/voxboost/releases) (instalador `.exe` NSIS).
 
 ---
 
@@ -102,9 +102,21 @@ npm.cmd run tauri build
 ## Plan de fases
 
 - [x] **Fase 1:** Estructura del proyecto, React + Tailwind + Tauri v2, Git (`main`/`develop`) y licencia MIT.
-- [ ] **Fase 2:** Motor de audio WASAPI (0–100%), integración Equalizer APO (101–300%, EQ vocal, limitador) y comandos IPC.
-- [ ] **Fase 3:** System Tray, posicionamiento del flyout, UI AMOLED completa y persistencia JSON.
-- [ ] **Fase 4:** Auto-inicio con Windows, configuración NSIS y workflow de GitHub Releases.
+- [x] **Fase 2:** Motor de audio WASAPI (0–100%), integración Equalizer APO (101–300%, EQ vocal, limitador) y comandos IPC.
+- [x] **Fase 3:** System Tray, posicionamiento del flyout, UI AMOLED completa y persistencia JSON.
+- [x] **Fase 4:** Auto-inicio con Windows, configuración NSIS y workflow de GitHub Releases.
+
+---
+
+## Publicar un Release (CI/CD)
+
+El workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) compila automáticamente el instalador NSIS `.exe` en `windows-latest` y lo publica en GitHub Releases al subir un tag `v*`:
+
+```powershell
+git checkout main
+git tag v1.0.0
+git push origin v1.0.0
+```
 
 ---
 

@@ -27,3 +27,42 @@ body,
   color: #F5F5F5;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
+
+/* Deslizador personalizado AMOLED */
+input[type="range"].vox-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].vox-slider:focus {
+  outline: none;
+}
+
+input[type="range"].vox-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+input[type="range"].vox-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--thumb-color, #22C55E);
+  border: 2px solid #0A0A0A;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 10px var(--thumb-glow, rgba(34, 197, 94, 0.45));
+  margin-top: -5px;
+  transition: transform 120ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+input[type="range"].vox-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+input[type="range"].vox-slider:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}

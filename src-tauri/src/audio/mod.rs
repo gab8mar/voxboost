@@ -1,2 +1,5 @@
-//! Control de volumen maestro nativo de Windows vía WASAPI (`IAudioEndpointVolume`).
-//! Implementación completa planificada en Fase 2.
+pub mod listener;
+pub mod wasapi;
+
+pub use listener::start_volume_listener;
+pub use wasapi::{get_master_volume, get_mute, set_master_volume, set_mute, AudioError};
