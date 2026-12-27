@@ -3,7 +3,10 @@ pub mod config_writer;
 
 use thiserror::Error;
 
-pub use apo_detector::{detect_apo_status, ensure_voxboost_included, ApoStatus};
+pub use apo_detector::{
+    build_updated_config_txt, detect_apo_status, ensure_voxboost_included,
+    resolve_voxboost_file_path, ApoStatus,
+};
 pub use config_writer::{calculate_preamp_db, render_dsp_config, write_voxboost_config};
 
 #[derive(Debug, Error)]
@@ -21,7 +24,7 @@ pub enum DspError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::apo_detector::is_voxboost_included_in_content;
+    use crate::dsp::apo_detector::{build_updated_config_txt, is_voxboost_included_in_content};
     use crate::state::{AudioState, PresetId};
 
     #[test]
@@ -77,15 +80,33 @@ mod tests {
     }
 
     #[test]
-    fn detect_include_ignores_comments_and_matches_case_insensitively() {
+    fn detect_include_requires_relative_include_and_no_default_preamp() {
+        assert!(!is_voxboost_included_in_content("# Include: voxboost.txt\n"));
         assert!(!is_voxboost_included_in_content(
-            "# Include: C:\\Users\\Me\\AppData\\Roaming\\VoxBoost\\voxboost.txt\n"
+            "Preamp: -6 dB\nInclude: C:\\Users\\Me\\AppData\\Roaming\\VoxBoost\\voxboost.txt\n"
         ));
+        assert!(!is_voxboost_included_in_content(
+            "Preamp: -6 dB\nInclude: voxboost.txt\n"
+        ));
+        assert!(is_voxboost_included_in_content("include: voxboost.txt"));
         assert!(is_voxboost_included_in_content(
-            "Preamp: 0 dB\nInclude: C:\\Users\\Me\\AppData\\Roaming\\VoxBoost\\voxboost.txt\n"
+            "# Preamp: -6 dB # Desactivado por VoxBoost\r\nInclude: voxboost.txt\r\n"
         ));
-        assert!(is_voxboost_included_in_content(
-            "include: voxboost.txt"
-        ));
+    }
+
+    #[test]
+    fn build_config_disables_defaults_migrates_appdata_and_is_idempotent() {
+        let original = "\u{feff}Preamp: -6 dB\r\nInclude: example.txt\r\nGraphicEQ: 25 0; 40 0\r\nInclude: C:\\Users\\Pedrito\\AppData\\Roaming\\com.gab8mar.voxboost\\voxboost.txt\r\n";
+        let updated = build_updated_config_txt(original);
+        assert!(!updated.starts_with('\u{feff}'));
+        assert!(updated.contains("# Preamp: -6 dB # Desactivado por VoxBoost"));
+        assert!(updated.contains("# Include: example.txt # Desactivado por VoxBoost"));
+        assert!(updated.contains("GraphicEQ: 25 0; 40 0"));
+        assert!(!updated.contains("AppData"));
+        assert_eq!(updated.matches("Include: voxboost.txt").count(), 1);
+        assert!(is_voxboost_included_in_content(&updated));
+
+        // Idempotente
+        assert_eq!(build_updated_config_txt(&updated), updated);
     }
 }

@@ -13,9 +13,9 @@ const KNOWN_LIMITER_VSTS: &[&str] = &[
     "ReaComp.dll",
 ];
 
-/// Calcula la ganancia digital (Preamp) en dB para el volumen unificado 0%–300%.
-/// - 0% a 100%: 0.0 dB (el volumen lo controla Windows vía WASAPI).
-/// - 101% a 300%: interpolación lineal progresiva desde +0.1 dB hasta +18.0 dB.
+/// Calcula la ganancia digital (Preamp) en dB para el volumen unificado 0%-300%.
+/// - 0% a 100%: 0.0 dB (el volumen lo controla Windows via WASAPI).
+/// - 101% a 300%: interpolacion lineal progresiva desde +0.1 dB hasta +18.0 dB.
 pub fn calculate_preamp_db(volume: u16) -> f32 {
     if volume <= 100 {
         return 0.0;
@@ -40,7 +40,7 @@ fn find_limiter_vst(apo_install_path: Option<&Path>) -> Option<String> {
     None
 }
 
-/// Genera el contenido completo de `voxboost.txt` con sintaxis válida de Equalizer APO.
+/// Genera el contenido completo de `voxboost.txt` con sintaxis ASCII limpia de Equalizer APO.
 pub fn render_dsp_config(state: &AudioState, apo_install_path: Option<&Path>) -> String {
     let base_preamp = calculate_preamp_db(state.volume);
     let limiter_vst = if state.limiter_enabled {
@@ -49,7 +49,7 @@ pub fn render_dsp_config(state: &AudioState, apo_install_path: Option<&Path>) ->
         None
     };
 
-    // Cuando el limitador está activo en zona de Boost o con filtros activos y no hay VST externo,
+    // Cuando el limitador esta activo en zona de Boost o con filtros activos y no hay VST externo,
     // aplicamos un margen de seguridad estricto de -0.5 dB.
     let apply_ceiling_offset =
         state.limiter_enabled && limiter_vst.is_none() && (state.volume > 100 || state.voice_clarity);
@@ -60,9 +60,9 @@ pub fn render_dsp_config(state: &AudioState, apo_install_path: Option<&Path>) ->
     };
 
     let mut lines = Vec::new();
-    lines.push("# Generado automáticamente por VoxBoost — no editar manualmente".to_string());
+    lines.push("# Generado automaticamente por VoxBoost - no editar manualmente".to_string());
     lines.push(format!(
-        "# Volumen: {}% | Preamp base: {:+.1} dB | Voz Nítida: {} | Limitador: {}",
+        "# Volumen: {}% | Preamp base: {:+.1} dB | Voz Nitida: {} | Limitador: {}",
         state.volume,
         base_preamp,
         if state.voice_clarity { "ON" } else { "OFF" },
@@ -70,14 +70,14 @@ pub fn render_dsp_config(state: &AudioState, apo_install_path: Option<&Path>) ->
     ));
 
     if state.limiter_enabled && effective_preamp != base_preamp {
-        lines.push("# Margen anti-distorsión aplicado: -0.5 dB".to_string());
+        lines.push("# Margen anti-distorsion aplicado: -0.5 dB".to_string());
     }
 
     lines.push(format!("Preamp: {:.1} dB", effective_preamp));
 
     if state.voice_clarity {
         lines.push(String::new());
-        lines.push("# Voz Nítida (Modo Cine)".to_string());
+        lines.push("# Voz Nitida (Modo Cine)".to_string());
         lines.push("Filter: ON HPQ Fc 85 Hz Q 0.707".to_string());
         lines.push("Filter: ON PK Fc 300 Hz Gain -2.5 dB Q 1.2".to_string());
         lines.push("Filter: ON PK Fc 2200 Hz Gain 5.0 dB Q 1.0".to_string());
@@ -89,27 +89,22 @@ pub fn render_dsp_config(state: &AudioState, apo_install_path: Option<&Path>) ->
 
     if let Some(vst_path) = limiter_vst {
         lines.push(String::new());
-        lines.push("# Limitador Anti-Distorsión (VST ceiling -0.5 dB)".to_string());
+        lines.push("# Limitador Anti-Distorsion (VST ceiling -0.5 dB)".to_string());
         lines.push(format!("VSTPlugin: Library \"{vst_path}\""));
     } else if state.limiter_enabled && state.volume > 100 {
         lines.push(String::new());
-        lines.push("# Limitador Anti-Distorsión activo: techo estricto -0.5 dB".to_string());
+        lines.push("# Limitador Anti-Distorsion activo: techo estricto -0.5 dB".to_string());
     }
 
     lines.push(String::new());
-    lines.join("\n")
+    lines.join("\r\n")
 }
 
-/// Escribe de forma atómica el archivo `voxboost.txt` para actualización en tiempo real.
+/// Escribe directamente en `voxboost.txt` para disparar la recarga inmediata en Equalizer APO.
 pub fn write_voxboost_config(voxboost_file_path: &Path, content: &str) -> Result<(), DspError> {
     if let Some(parent) = voxboost_file_path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let tmp_path = voxboost_file_path.with_extension("txt.tmp");
-    fs::write(&tmp_path, content)?;
-    if voxboost_file_path.exists() {
-        let _ = fs::remove_file(voxboost_file_path);
-    }
-    fs::rename(&tmp_path, voxboost_file_path)?;
+    fs::write(voxboost_file_path, content.as_bytes())?;
     Ok(())
 }

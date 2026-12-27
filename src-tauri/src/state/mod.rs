@@ -62,7 +62,7 @@ pub fn state_file_path(app_data_dir: &Path) -> PathBuf {
 }
 
 pub fn voxboost_dsp_file_path(app_data_dir: &Path) -> PathBuf {
-    app_data_dir.join("voxboost.txt")
+    dsp::resolve_voxboost_file_path(app_data_dir)
 }
 
 pub fn load_state(app_data_dir: &Path) -> AudioState {

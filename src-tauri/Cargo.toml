@@ -1,6 +1,6 @@
 [package]
 name = "voxboost"
-version = "1.1.1"
+version = "1.1.2"
 description = "Utilidad ligera para Windows 10/11 que supera el 100% de volumen (hasta 300%) con claridad vocal en tiempo real."
 authors = ["Gabriel Parreño"]
 license = "MIT"
