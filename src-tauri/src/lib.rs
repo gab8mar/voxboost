@@ -2,10 +2,13 @@ pub mod audio;
 pub mod dsp;
 pub mod state;
 pub mod tray;
+pub mod updater;
+pub mod watcher;
 
 mod commands;
 
 use std::sync::Mutex;
+use std::time::Duration;
 
 use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
@@ -13,6 +16,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use crate::state::{
     app_data_dir, load_state, save_state, sync_dsp_file_only, voxboost_dsp_file_path, SharedState,
 };
+use crate::updater::SharedUpdateState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -39,11 +43,13 @@ pub fn run() {
             if let Ok(auto_enabled) = app.autolaunch().is_enabled() {
                 initial_state.autostart = auto_enabled;
             }
+            initial_state.media_watcher = watcher::is_media_watcher_enabled();
 
             sync_dsp_file_only(&handle, &initial_state);
             save_state(&data_dir, &initial_state);
             let tooltip_state = initial_state.clone();
             app.manage(SharedState(Mutex::new(initial_state)));
+            app.manage(SharedUpdateState(Mutex::new(None)));
 
             if let Err(err) = tray::setup_tray(&handle) {
                 eprintln!("[VoxBoost] Error al iniciar System Tray: {err}");
@@ -81,6 +87,24 @@ pub fn run() {
                 }
             });
 
+            // Comprobación opcional de actualizaciones en segundo plano (100% offline-safe).
+            let update_handle = handle.clone();
+            std::thread::Builder::new()
+                .name("voxboost-update-check".to_string())
+                .spawn(move || {
+                    std::thread::sleep(Duration::from_secs(2));
+                    if let Some(info) = updater::check_for_update() {
+                        if let Some(shared) = update_handle.try_state::<SharedUpdateState>() {
+                            if let Ok(mut guard) = shared.0.lock() {
+                                *guard = Some(info.clone());
+                            }
+                        }
+                        let _ = update_handle.emit("update-available", info);
+                        tray::show_flyout(&update_handle);
+                    }
+                })
+                .ok();
+
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -102,6 +126,11 @@ pub fn run() {
             commands::open_apo_download,
             commands::get_autostart,
             commands::set_autostart,
+            commands::get_media_watcher,
+            commands::set_media_watcher,
+            commands::get_available_update,
+            commands::dismiss_update,
+            commands::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación VoxBoost");

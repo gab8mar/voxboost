@@ -7,6 +7,7 @@ export interface AudioState {
   limiterEnabled: boolean;
   activePreset: PresetId;
   autostart: boolean;
+  mediaWatcher: boolean;
 }
 
 export interface ApoStatus {
@@ -15,6 +16,14 @@ export interface ApoStatus {
   configPath: string | null;
   voxboostIncluded: boolean;
   voxboostFilePath: string;
+}
+
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  releaseUrl: string;
+  downloadUrl: string | null;
+  notes: string;
 }
 
 export function calculatePreampDb(volume: number): number {

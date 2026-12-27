@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { ApoStatus, AudioState, PresetId } from "../types/audio";
+import type { ApoStatus, AudioState, PresetId, UpdateInfo } from "../types/audio";
 
 const DEFAULT_STATE: AudioState = {
   volume: 100,
@@ -10,6 +10,7 @@ const DEFAULT_STATE: AudioState = {
   limiterEnabled: true,
   activePreset: "normal",
   autostart: false,
+  mediaWatcher: false,
 };
 
 export function useVoxBoost() {
@@ -17,6 +18,9 @@ export function useVoxBoost() {
   const [apoStatus, setApoStatus] = useState<ApoStatus | null>(null);
   const [busySetup, setBusySetup] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   const refreshApoStatus = useCallback(async () => {
     try {
@@ -33,17 +37,33 @@ export function useVoxBoost() {
       .then(setState)
       .catch(() => {});
 
+    invoke<UpdateInfo | null>("get_available_update")
+      .then((info) => {
+        if (info) setUpdateInfo(info);
+      })
+      .catch(() => {});
+
     refreshApoStatus();
 
-    let unlisten: (() => void) | undefined;
+    let unlistenState: (() => void) | undefined;
+    let unlistenUpdate: (() => void) | undefined;
+
     listen<AudioState>("audio-state-changed", (event) => {
       setState(event.payload);
     }).then((fn) => {
-      unlisten = fn;
+      unlistenState = fn;
+    });
+
+    listen<UpdateInfo>("update-available", (event) => {
+      setUpdateInfo(event.payload);
+      setUpdateError(null);
+    }).then((fn) => {
+      unlistenUpdate = fn;
     });
 
     return () => {
-      if (unlisten) unlisten();
+      if (unlistenState) unlistenState();
+      if (unlistenUpdate) unlistenUpdate();
     };
   }, [refreshApoStatus]);
 
@@ -120,11 +140,39 @@ export function useVoxBoost() {
       .catch(() => {});
   }, []);
 
+  const setMediaWatcher = useCallback((enabled: boolean) => {
+    setState((prev) => ({ ...prev, mediaWatcher: enabled }));
+    invoke<AudioState>("set_media_watcher", { enabled })
+      .then(setState)
+      .catch(() => {});
+  }, []);
+
+  const installUpdate = useCallback(async () => {
+    setUpdating(true);
+    setUpdateError(null);
+    try {
+      await invoke("install_update");
+    } catch (err) {
+      setUpdateError(typeof err === "string" ? err : "No se pudo iniciar la actualización.");
+    } finally {
+      setUpdating(false);
+    }
+  }, []);
+
+  const dismissUpdate = useCallback(() => {
+    setUpdateInfo(null);
+    setUpdateError(null);
+    invoke("dismiss_update").catch(() => {});
+  }, []);
+
   return {
     state,
     apoStatus,
     busySetup,
     setupError,
+    updateInfo,
+    updating,
+    updateError,
     setVolume,
     toggleMute,
     setVoiceClarity,
@@ -135,5 +183,8 @@ export function useVoxBoost() {
     openApoDownload,
     openTaskbarSettings,
     setAutostart,
+    setMediaWatcher,
+    installUpdate,
+    dismissUpdate,
   };
 }

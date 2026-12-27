@@ -2,8 +2,48 @@ import { DspControls } from "./components/DspControls";
 import { Header } from "./components/Header";
 import { PresetSelector } from "./components/PresetSelector";
 import { SetupBanner } from "./components/SetupBanner";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { VolumeSlider } from "./components/VolumeSlider";
 import { useVoxBoost } from "./hooks/useVoxBoost";
+
+interface FooterToggleProps {
+  label: string;
+  checked: boolean;
+  accent?: "green" | "yellow";
+  onToggle: () => void;
+}
+
+function FooterToggle({
+  label,
+  checked,
+  accent = "green",
+  onToggle,
+}: FooterToggleProps) {
+  return (
+    <div className="flex items-center justify-between px-0.5">
+      <span className="text-[9.5px] text-neutral-500">{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={onToggle}
+        className={`relative inline-flex h-3.5 w-6 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+          checked
+            ? accent === "yellow"
+              ? "bg-[#FACC15]"
+              : "bg-[#22C55E]"
+            : "bg-[#2A2A2A]"
+        }`}
+      >
+        <span
+          className={`inline-block h-2.5 w-2.5 transform rounded-full bg-[#0A0A0A] shadow transition-transform ${
+            checked ? "translate-x-3" : "translate-x-0.5"
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
 
 export default function App() {
   const {
@@ -11,6 +51,9 @@ export default function App() {
     apoStatus,
     busySetup,
     setupError,
+    updateInfo,
+    updating,
+    updateError,
     setVolume,
     toggleMute,
     setVoiceClarity,
@@ -21,6 +64,9 @@ export default function App() {
     openApoDownload,
     openTaskbarSettings,
     setAutostart,
+    setMediaWatcher,
+    installUpdate,
+    dismissUpdate,
   } = useVoxBoost();
 
   const needsSetup =
@@ -35,6 +81,16 @@ export default function App() {
           onToggleMute={toggleMute}
           onOpenTaskbarSettings={openTaskbarSettings}
         />
+
+        {updateInfo && (
+          <UpdateBanner
+            info={updateInfo}
+            updating={updating}
+            error={updateError}
+            onUpdate={installUpdate}
+            onDismiss={dismissUpdate}
+          />
+        )}
 
         {needsSetup && apoStatus && (
           <SetupBanner
@@ -67,25 +123,19 @@ export default function App() {
           onSelect={applyPreset}
         />
 
-        <footer className="flex items-center justify-between px-0.5 pt-0.5">
-          <span className="text-[9.5px] text-neutral-500">
-            Iniciar con Windows
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={state.autostart}
-            onClick={() => setAutostart(!state.autostart)}
-            className={`relative inline-flex h-3.5 w-6 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-              state.autostart ? "bg-[#22C55E]" : "bg-[#2A2A2A]"
-            }`}
-          >
-            <span
-              className={`inline-block h-2.5 w-2.5 transform rounded-full bg-[#0A0A0A] shadow transition-transform ${
-                state.autostart ? "translate-x-3" : "translate-x-0.5"
-              }`}
-            />
-          </button>
+        <footer className="flex flex-col gap-1 pt-0.5">
+          <FooterToggle
+            label="Abrir con Plex / Navegadores"
+            checked={state.mediaWatcher}
+            accent="yellow"
+            onToggle={() => setMediaWatcher(!state.mediaWatcher)}
+          />
+          <FooterToggle
+            label="Iniciar con Windows"
+            checked={state.autostart}
+            accent="green"
+            onToggle={() => setAutostart(!state.autostart)}
+          />
         </footer>
       </div>
     </main>
