@@ -58,7 +58,7 @@ pub fn position_flyout_window(window: &WebviewWindow) {
     let scale = window.scale_factor().unwrap_or(1.0);
     let (win_w, win_h) = match window.outer_size() {
         Ok(size) => (size.width as i32, size.height as i32),
-        Err(_) => ((320.0 * scale) as i32, (380.0 * scale) as i32),
+        Err(_) => ((320.0 * scale) as i32, (445.0 * scale) as i32),
     };
 
     let margin = (12.0 * scale) as i32;
