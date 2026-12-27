@@ -9,6 +9,8 @@ use crate::state::{
     app_data_dir, apply_audio_and_dsp, apply_preset_to_state, voxboost_dsp_file_path, AudioState,
     PresetId, SharedState,
 };
+use crate::updater::{self, SharedUpdateState, UpdateInfo};
+use crate::watcher;
 
 fn open_shell_uri(uri: &str) -> Result<(), String> {
     let verb = HSTRING::from("open");
@@ -171,4 +173,58 @@ pub fn set_autostart(
     crate::state::save_state(&app_data_dir(&app), &updated);
     let _ = app.emit("audio-state-changed", updated.clone());
     Ok(updated)
+}
+
+#[tauri::command]
+pub fn get_media_watcher() -> bool {
+    watcher::is_media_watcher_enabled()
+}
+
+#[tauri::command]
+pub fn set_media_watcher(
+    app: AppHandle,
+    shared: State<'_, SharedState>,
+    enabled: bool,
+) -> Result<AudioState, String> {
+    watcher::set_media_watcher_enabled(enabled)?;
+
+    let updated = {
+        let mut guard = shared.0.lock().map_err(|_| "Estado bloqueado".to_string())?;
+        guard.media_watcher = enabled;
+        guard.clone()
+    };
+    crate::state::save_state(&app_data_dir(&app), &updated);
+    let _ = app.emit("audio-state-changed", updated.clone());
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn get_available_update(shared_update: State<'_, SharedUpdateState>) -> Option<UpdateInfo> {
+    shared_update.0.lock().ok().and_then(|g| g.clone())
+}
+
+#[tauri::command]
+pub fn dismiss_update(shared_update: State<'_, SharedUpdateState>) {
+    if let Ok(mut guard) = shared_update.0.lock() {
+        *guard = None;
+    }
+}
+
+#[tauri::command]
+pub fn install_update(
+    app: AppHandle,
+    shared_update: State<'_, SharedUpdateState>,
+) -> Result<(), String> {
+    let info = shared_update
+        .0
+        .lock()
+        .map_err(|_| "Estado de actualización bloqueado".to_string())?
+        .clone()
+        .ok_or_else(|| "No hay actualizaciones disponibles".to_string())?;
+
+    let launched_installer = updater::download_and_launch_installer(&info)?;
+    if launched_installer {
+        app.exit(0);
+    }
+    Ok(())
 }

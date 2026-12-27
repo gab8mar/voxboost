@@ -22,7 +22,9 @@ Utilidad ligera y gratuita para Windows 10/11 que permite superar el límite del
   - Compresión/nivelación para controlar picos altos.
 - **Limitador Anti-Distorsión:** Limitación estricta a `-0.5 dB` (activado por defecto).
 - **Perfiles rápidos:** `Normal`, `Cine / Plex` (150%, Voz Nítida ON, Limitador ON) y `Boost Máximo` (hasta 300%, Voz Nítida ON, Limitador ON).
-- **Flyout AMOLED en bandeja del sistema:** Interfaz compacta (`320px × 380px`) sobre la barra de tareas, con auto-ocultado al perder foco y persistencia de estado en `AppData`.
+- **Flyout AMOLED en bandeja del sistema:** Interfaz compacta (`320px × 410px`) sobre la barra de tareas, con auto-ocultado al perder foco y persistencia de estado en `AppData`.
+- **Auto-apertura inteligente (`--watcher`):** Modo ultraligero opcional (~2 MB de RAM, sin cargar WebView2) que vigila navegadores (YouTube/streaming), Plex y reproductores locales para abrir VoxBoost automáticamente cuando los usas.
+- **Actualizaciones opcionales (100% offline-safe):** Al iniciarse comprueba en segundo plano si existe una nueva versión en GitHub Releases y pregunta antes de descargar; si no hay internet, ignora el chequeo y sigue funcionando con total normalidad.
 
 ---
 
